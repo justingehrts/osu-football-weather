@@ -1,6 +1,6 @@
 {
  "month": "2026-11",
- "calls": 27,
+ "calls": 32,
  "log": [
   [
    "2026-11-01T14:16:02+00:00",
@@ -93,7 +93,23 @@
   [
    "2026-11-23T19:13:32+00:00",
    "/games {'year': 2026, 'seasonType': 'regular'}"
+  ],
+  [
+   "2026-11-29T16:14:06+00:00",
+   "/games {'year': 2026, 'seasonType': 'regular'}"
+  ],
+  [
+   "2026-11-29T16:14:07+00:00",
+   "/games/teams {'year': 2026, 'seasonType': 'regular', 'week': 13}"
+  ],
+  [
+   "2026-11-29T16:14:07+00:00",
+   "/ppa/games {'year': 2026, 'seasonType': 'regular', 'excludeGarbageTime': 'false', 'week': 13}"
+  ],
+  [
+   "2026-11-29T16:14:07+00:00",
+   "/ratings/sp {'year': 2026}"
   ]
  ],
- "synced_with_cfbd": "2026-11-23T19:13:32+00:00"
+ "synced_with_cfbd": "2026-11-29T16:14:06+00:00"
 }
