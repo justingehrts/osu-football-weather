@@ -46,7 +46,10 @@ def next_game(sched, now=None):
     """The first game not yet played (kickoff still ahead, or unknown); else the last game."""
     now = now or datetime.now(timezone.utc)
     upcoming = sched[sched.completed == 0]
-    return (upcoming if not upcoming.empty else sched).iloc[0] if not sched.empty else None
+    if sched.empty:
+        return None
+    # Season over (nothing left to play): open on the most recent game, not on week 1.
+    return upcoming.iloc[0] if not upcoming.empty else sched.iloc[-1]
 
 
 LEGACY_WIND = {"calm": "light"}      # the lowest wind bin was renamed; old snapshot rows (append-only) keep the old label

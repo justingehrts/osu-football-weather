@@ -409,3 +409,27 @@ def test_teams_are_always_compared_left_to_right_even_with_two_rain_scenarios():
     chips = [m.value for m in at.markdown if "team-chip" in m.value and "matchup" not in m.value and "glance" not in m.value]
     focal_first = [("Ohio State" in v) for v in chips]
     assert focal_first[:6] == [True, False, True, False, True, False]    # per scenario: focal team left, opponent right
+
+
+def test_next_game_is_the_first_unplayed_game_and_the_last_game_once_the_season_is_over():
+    sched = pd.DataFrame({"game_id": [1, 2, 3], "completed": [1, 1, 1]})
+    assert data.next_game(sched)["game_id"] == 3                       # nothing left: the most recent game, not week 1
+    sched["completed"] = [1, 0, 0]
+    assert data.next_game(sched)["game_id"] == 2                       # otherwise the first game not yet played
+    assert data.next_game(sched.iloc[0:0]) is None
+
+
+def test_gameday_card_with_no_upcoming_game_opens_on_the_last_game_without_error(monkeypatch, tmp_path):
+    import shutil
+    db = tmp_path / "all_played.db"
+    shutil.copy(os.environ["OSU_DB_PATH"], db)
+    conn = sqlite3.connect(db)
+    conn.execute("UPDATE games SET completed=1 WHERE season=2026")      # every 2026 game played
+    conn.commit()
+    conn.close()
+    monkeypatch.setattr(config, "DB_PATH", db)
+    at = run_page("app/streamlit_app.py")
+    assert not at.exception
+    labels = at.selectbox[0].options
+    last = data.schedule(data.connect_ro(db), "Ohio State", 2026).iloc[-1]
+    assert labels[-1].endswith("played") and at.selectbox[0].value == int(last["game_id"])
