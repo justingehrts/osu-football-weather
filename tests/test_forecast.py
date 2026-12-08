@@ -188,6 +188,18 @@ def test_unknown_kickoff_time_is_stated(tmp_path, monkeypatch):
     assert fconn.execute("SELECT status FROM forecast_snapshots").fetchone()[0] == "no_kickoff_time"
 
 
+def test_old_unplayed_games_with_a_placeholder_time_are_not_pulled_forever(tmp_path, monkeypatch):
+    monkeypatch.setattr(fc, "POINTS_CACHE", tmp_path / "p.json")
+    # same game, but its placeholder date is weeks in the past (never marked completed): no row at all
+    conn, fconn = _dbs(tbd=1, kick="2026-10-01T05:00:00Z")
+    assert fc.run(conn, fconn, session=FakeSession(), now=NOW) == []
+    assert fconn.execute("SELECT COUNT(*) FROM forecast_snapshots").fetchone()[0] == 0
+    # a placeholder date that is still ahead (or only just passed) still says "kickoff time not announced yet"
+    conn, fconn = _dbs(tbd=1, kick=(NOW + timedelta(days=3)).strftime("%Y-%m-%dT%H:%M:%SZ"))
+    fc.run(conn, fconn, session=FakeSession(), now=NOW)
+    assert fconn.execute("SELECT status FROM forecast_snapshots").fetchone()[0] == "no_kickoff_time"
+
+
 def test_forecast_summary_lists_what_was_stored(tmp_path, monkeypatch):
     monkeypatch.setattr(fc, "POINTS_CACHE", tmp_path / "p.json")
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "s.md"))
