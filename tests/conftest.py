@@ -2,6 +2,7 @@
 they are set HERE, before any app module is imported."""
 import json
 import os
+import shutil
 import sqlite3
 import sys
 import tempfile
@@ -18,11 +19,31 @@ FORECAST_FIXTURE = _tmp / "forecasts.sqlite"
 os.environ["OSU_FORECAST_DB_PATH"] = str(FORECAST_FIXTURE)
 
 
+# The page tests need three Ohio State games that are "still to be played". Real upcoming games run out when the
+# season ends, so the tests use a TEMPORARY COPY of the history database in which the last three regular-season 2026
+# Ohio State games are set back to "not played yet". The real database is never touched, and the result no longer
+# depends on today's date (a bowl game or the off-season can't change it).
+HISTORY_FIXTURE = _tmp / "osu_weather.db"
+os.environ["OSU_DB_PATH"] = str(HISTORY_FIXTURE)
+
+
+def _build_history_fixture():
+    shutil.copy(ROOT / "data" / "osu_weather.db", HISTORY_FIXTURE)
+    db = sqlite3.connect(HISTORY_FIXTURE)
+    ids = [r[0] for r in db.execute("""SELECT game_id FROM games WHERE season=2026 AND season_type='regular'
+                                       AND (home_team='Ohio State' OR away_team='Ohio State')
+                                       ORDER BY kickoff_utc DESC LIMIT 3""")]
+    db.executemany("UPDATE games SET completed=0 WHERE game_id=?", [(i,) for i in ids])
+    db.commit()
+    db.close()
+    return sorted(ids)
+
+
 def _build_forecast_fixture():
     from pipeline.common import connect_forecasts
     f = connect_forecasts(FORECAST_FIXTURE)
-    db = sqlite3.connect(ROOT / "data" / "osu_weather.db")
-    games = db.execute("""SELECT game_id FROM games WHERE season=2026 AND completed=0
+    db = sqlite3.connect(HISTORY_FIXTURE)
+    games = db.execute("""SELECT game_id FROM games WHERE season=2026 AND completed=0 AND season_type='regular'
                           AND (home_team='Ohio State' OR away_team='Ohio State') ORDER BY kickoff_utc""").fetchall()
     cols = ("snapshot_utc,game_id,status,source,hours_ahead,wind_sust,wind_gust,precip_prob,precip_amt,temp_f,"
             "wind_bin,precip_bin,temp_bin,precip_uncertain,note")
@@ -41,6 +62,7 @@ def _build_forecast_fixture():
     f.commit()
 
 
+_build_history_fixture()
 _build_forecast_fixture()
 
 
