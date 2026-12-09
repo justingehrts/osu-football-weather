@@ -254,10 +254,15 @@ def upcoming_games(conn, now):
            WHERE g.completed = 0 ORDER BY g.kickoff_utc""").fetchall()
     out = []
     for r in rows:
-        if r["kickoff_utc"] and not r["kickoff_tbd"]:
+        if r["kickoff_utc"]:
             k = datetime.fromisoformat(r["kickoff_utc"].replace("Z", "+00:00"))
-            if k < now - timedelta(hours=1):
-                continue                      # already under way or long past
+            # A game with a known time that is already under way is skipped after 1 hour. A game with only a placeholder
+            # time (kickoff_tbd) gets a day and a half of grace, since the real kickoff could be anywhere on that date.
+            # Without the second rule, old unplayed games (CFBD never marked them completed, e.g. for teams we don't
+            # load) got a "kickoff time not announced yet" row on every run, forever.
+            grace = timedelta(hours=36) if r["kickoff_tbd"] else timedelta(hours=1)
+            if k < now - grace:
+                continue
         out.append(dict(r))
     return out
 
